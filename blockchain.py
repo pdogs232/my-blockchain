@@ -53,10 +53,11 @@ class Blockchain(object):
     
     @staticmethod
     def valid_proof(last_proof, proof): #verifies the proof by checking the hash of prev proof and current proof together yields digest with 4 leading 0s
+        DIFFICULTY = 5
         guess = f'{last_proof}{proof}'.encode()
         guess_hash = hashlib.sha256(guess).hexdigest()
         
-        return guess_hash[:4] == "0000" 
+        return guess_hash[:DIFFICULTY] == "0" * DIFFICULTY
 
 
 
@@ -114,11 +115,14 @@ def mine():
 
 @app.route('/transactions/new', methods=['POST'])
 def new_transaction():
-    values = request.get_json()
+    values = request.get_json(silent=True)
 
     required = ['sender', 'recipient', 'amount']
-    if not all(k in values for k in required): #check that required fields are in POSTed data
+    if not isinstance(values, dict) or not all(k in values for k in required): #check that POSTed data is a JSON object with the required fields
         return 'Missing values', 400
+
+    if values[sender] == "0":
+        return "Sender 0 is reserved for mining rewards", 400
 
     index = blockchain.new_transaction(values['sender'], values['recipient'], values['amount'])
 
