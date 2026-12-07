@@ -3,7 +3,7 @@ import json
 from textwrap import dedent
 from time import time
 from uuid import uuid4
-from flask import Flask
+from flask import Flask, jsonify, request
 
 class Blockchain(object): 
     def __init__(self):
@@ -18,7 +18,7 @@ class Blockchain(object):
         block = {
                 'index': len(self.chain) + 1,
                 'timestamp': time(),
-                'transactions': self.transactions,
+                'transactions': self.current_transactions,
                 'proof': proof,
                 'previous_hash': previous_hash or self.hash(self.chain[-1]) #either links it to previous hash, or most recent block's hash
                 }
@@ -54,7 +54,7 @@ class Blockchain(object):
     @staticmethod
     def valid_proof(last_proof, proof): #verifies the proof by checking the hash of prev proof and current proof together yields digest with 4 leading 0s
         guess = f'{last_proof}{proof}'.encode()
-        guess_hash = hashlib.sha256(guess).hexdigest
+        guess_hash = hashlib.sha256(guess).hexdigest()
         
         return guess_hash[:4] == "0000" 
 
@@ -62,7 +62,7 @@ class Blockchain(object):
 
     @staticmethod
     def hash(block): #hashes a block
-        block_string = json.dumps(block, sort_keys = True).encode # serialises block contents
+        block_string = json.dumps(block, sort_keys = True).encode() # serialises block contents
         return hashlib.sha256(block_string).hexdigest() #hashes block serialisation, gets digest in hex.
     
 
@@ -82,12 +82,49 @@ blockchain = Blockchain()
 
 @app.route('/mine', methods=['GET'])
 def mine():
-    return "Mining a new block"
+    #proof of work algorithm generates next proof.
+    last_block = blockchain.last_block
+    last_proof = last_block['proof']
+    proof = blockchain.proof_of_work(last_proof)
+
+    blockchain.new_transaction( #reward receival
+            sender = "0", #0 indicates that this node mined the coin itself
+            recipient = node_identifier,
+            amount = 1
+            )
+
+    #forge new block by adding it to the chain
+
+    previous_hash = blockchain.hash(last_block)
+    block = blockchain.new_block(proof, previous_hash)
+
+    response = {
+            'message': "New Block Forged",
+            'index': block['index'],
+            'transactions': block['transactions'],
+            'proof': block['proof'],
+            'previous_hash': block['previous_hash']
+            }
 
 
-@app.route('/transactions/new/', methods = ['POST'])
-def new_transaction:
-    return "Adding a new transaction"
+    return jsonify(response), 200
+
+
+
+
+@app.route('/transactions/new', methods=['POST'])
+def new_transaction():
+    values = request.get_json()
+
+    required = ['sender', 'recipient', 'amount']
+    if not all(k in values for k in required): #check that required fields are in POSTed data
+        return 'Missing values', 400
+
+    index = blockchain.new_transaction(values['sender'], values['recipient'], values['amount'])
+
+    response = {'message': f'Transaction will be added to Block {index}'}
+
+    return jsonify(response), 201
 
 
 @app.route('/chain', methods=['GET'])
@@ -97,10 +134,6 @@ def full_chain():
             'length': len(blockchain.chain)
             }
     return jsonify(response), 200
-
-@app.route('/transactions/new', methods=['POST'])
-def new_transaction():
-    valuies
 
 
 if __name__ == '__main__':
