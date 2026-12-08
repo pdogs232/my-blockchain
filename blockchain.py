@@ -7,6 +7,8 @@ from uuid import uuid4
 from flask import Flask, jsonify, request
 from urllib.parse import urlparse
 
+DIFFICULTY = 5 #number of leading zeros a proof's hash needs. Can be changed with --difficulty
+
 
 
 class Blockchain(object): 
@@ -94,7 +96,11 @@ class Blockchain(object):
         max_length = len(self.chain)
 
         for node in neighbours:
-            response = requests.get(f'http://{node}/chain')
+            try: #skips nodes that are offline or unreachable instead of crashing
+                response = requests.get(f'http://{node}/chain', timeout=5)
+            except requests.exceptions.RequestException:
+                print(f'Could not reach node {node}, skipping')
+                continue
 
             if response.status_code == 200:
                 length = response.json()['length']
@@ -117,8 +123,7 @@ class Blockchain(object):
 
     
     @staticmethod
-    def valid_proof(last_proof, proof): #verifies the proof by checking the hash of prev proof and current proof together yields digest with 4 leading 0s
-        DIFFICULTY = 5
+    def valid_proof(last_proof, proof): #verifies the proof by checking the hash of prev proof and current proof together yields digest with DIFFICULTY leading 0s
         guess = f'{last_proof}{proof}'.encode()
         guess_hash = hashlib.sha256(guess).hexdigest()
         
@@ -245,7 +250,18 @@ def consensus():
     return jsonify(response), 200
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port = 5000)
+    from argparse import ArgumentParser
+
+    parser = ArgumentParser()
+    parser.add_argument('-p', '--port', default=5000, type=int, help='port to listen on') #lets multiple nodes run on different ports
+    parser.add_argument('-d', '--difficulty', default=DIFFICULTY, type=int, help='leading zeros required in a proof hash (1-64)')
+    args = parser.parse_args()
+
+    if not 1 <= args.difficulty <= 64: #a sha256 hex digest is 64 characters long
+        parser.error('difficulty must be between 1 and 64')
+    DIFFICULTY = args.difficulty
+
+    app.run(host='0.0.0.0', port=args.port)
 
 """ The structure of a block:
 block = {
