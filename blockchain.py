@@ -9,6 +9,7 @@ class Blockchain(object):
     def __init__(self):
         self.chain = [] # to store the chain
         self.current_transactions = [] #to store transactions
+        self.nodes = set() #to store nodes 
 
         self.new_block(previous_hash = 1, proof = 100) #creates genesis block
 
@@ -41,14 +42,74 @@ class Blockchain(object):
 
 
 
-    def proof_of_work(self, last_proof):
+    def proof_of_work(self, last_proof): #loops the proof validation until sufficient digest is generated
         proof = 0
 
         while self.valid_proof(last_proof, proof) is False:
             proof += 1
 
+        print(f'Proof: {proof}')
+
         return proof
 
+
+
+    def register_node(self, address): #adds new node to list of nodes
+        parsed_url = urlparse(address)
+        self.nodes.add(parsed_url.netloc)
+
+
+
+    def valid_chain(self, chain): #verifies given blockchain
+        last_block = chain[0]
+        current_index = 1
+
+        while current_index < len(chain):
+            block = chain[current_index]
+            block = chain[current_index]
+            print(f'{last_block}')
+            print(f'{block}')
+            print("\n-----------\n")
+
+            if block['previous_hash'] != self.hash(last_block): #checks if the hash of the block is correct
+                return False
+
+            if not self.valid_proof(last_block['proof'], block['proof']): #verifies proof of work
+                return False
+
+            last_block = block
+            current_index += 1
+
+        return True
+
+
+    
+    def resolve_conflicts(self): #consensus algorithm. Resolves conflicts by replacing current chain with longest one in the network
+        neighbours = self.nodes
+        new_chain = none
+        max_length = len(self.chain)
+
+        for node in neighbours:
+            response = requests.get(f'http://{node}/chain')
+
+            if response.status_code == 200:
+                length = response.json()['length']
+                chain = response.json()['chain']
+
+                if length > max_length and self.valid_chain(chain):#checks if it is longer than current longest and that it is valid chain
+                    max_length = length
+                    new_chain = chain
+
+
+        if new_chain:
+            self.chain = new_chain
+            return True
+
+        return False
+
+
+
+            
 
     
     @staticmethod
