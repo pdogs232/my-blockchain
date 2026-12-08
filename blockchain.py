@@ -1,9 +1,13 @@
 import hashlib
-import json 
+import json
+import requests 
 from textwrap import dedent
 from time import time
 from uuid import uuid4
 from flask import Flask, jsonify, request
+from urllib.parse import urlparse
+
+
 
 class Blockchain(object): 
     def __init__(self):
@@ -86,7 +90,7 @@ class Blockchain(object):
     
     def resolve_conflicts(self): #consensus algorithm. Resolves conflicts by replacing current chain with longest one in the network
         neighbours = self.nodes
-        new_chain = none
+        new_chain = None
         max_length = len(self.chain)
 
         for node in neighbours:
@@ -182,7 +186,7 @@ def new_transaction():
     if not isinstance(values, dict) or not all(k in values for k in required): #check that POSTed data is a JSON object with the required fields
         return 'Missing values', 400
 
-    if values[sender] == "0":
+    if values['sender'] == "0":
         return "Sender 0 is reserved for mining rewards", 400
 
     index = blockchain.new_transaction(values['sender'], values['recipient'], values['amount'])
@@ -201,11 +205,47 @@ def full_chain():
     return jsonify(response), 200
 
 
+
+
+
+@app.route('/nodes/register', methods=['POST'])
+def register_nodes():
+    values = request.get_json()
+    
+    nodes = values.get('nodes')
+    if nodes is None:
+        return "Error: supply a list of valid nodes", 400
+
+    for node in nodes:
+        blockchain.register_node(node)
+
+    response = {
+            'message': 'New nodes have been added',
+            'total_nodes': list(blockchain.nodes)
+            }
+    return jsonify(response), 201
+
+
+@app.route('/nodes/resolve', methods = ['GET'])
+def consensus():
+    replaced = blockchain.resolve_conflicts()
+
+    if replaced:
+        response = {
+                'message': 'Our chain was replaced',
+                'new_chain': blockchain.chain
+                }
+
+    else:
+        response = {
+                'message': 'Our chain is authoritative',
+                'new_chain': blockchain.chain
+                }
+
+    return jsonify(response), 200
+
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port = 5000)
-
-
-
 
 """ The structure of a block:
 block = {
