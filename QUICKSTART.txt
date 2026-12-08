@@ -1,0 +1,64 @@
+
+SETUP
+
+Ensure that you are in a Python Virtual Environment which has the appropriate packages installed (flask, requests etc). Run these commands:
+python3 -m venv .venv
+source .venv/bin/activate
+pip install flask requests
+
+
+
+
+USAGE
+
+python3 blockchain.py [-p <port>] [-d <difficulty>] 
+
+-p : allows for a port to be specified when running numerous instances for multiple nodes. (default: 5000)
+-d : int, how many leading 0s needed for proof hash to be valid. Exponentially increases mining time. (default: 5)
+NOTE: all instances need to have the same difficulty option.
+
+
+
+
+SINGLE NODE (basic demo)
+
+python3 blockchain.py ------------------------------------ Starts program with default settings
+
+curl -X POST -H "Content-Type: application/json" \
+  -d '{"sender": "alice", "recipient": "bob", "amount": 5}' \:
+  http://localhost:5000/transactions/new 
+	|
+ 	-------------------------------------------------- Create a new transaction
+
+curl http://localhost:5000/mine -------------------------- Mine a new block
+
+curl http://localhost:5000/chain ------------------------- View the chain as stored on this solo node
+
+
+
+
+MULTIPLE NODES
+
+- run each node in its own terminal
+- to see consensus: mine twice on 5001, then resolve on 5000 and get "Our chain was replaced"
+- http:// is required in registered addresses
+- chains and registrations are lost when a node restarts, so register again after restarting
+
+python3 blockchain.py -p 5000 ---------------------------- Starts first instance on port 5000
+python3 blockchain.py -p 5001 ---------------------------- Starts second instance on port 5001
+
+FOR PORT 5000 INSTANCE:
+curl -X POST -H "Content-Type: application/json" \
+  -d '{"nodes": ["http://localhost:5001"]}' \
+  http://localhost:5000/nodes/register
+  	|
+	|------------------------------------------------- Node registration for both instances
+	|
+FOR PORT 5001 INSTANCE:
+curl -X POST -H "Content-Type: application/json" \
+  -d '{"nodes": ["http://localhost:5000"]}' \
+  http://localhost:5001/nodes/register
+
+curl http://localhost:<port>/nodes/resolve --------------- Resolves whether node's chain is authoritative or is replaced by other node's authoritative chain 
+
+
